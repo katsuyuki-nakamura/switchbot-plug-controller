@@ -1,0 +1,64 @@
+name: 機能追加
+description: 新機能の実装・既存機能の拡張
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## 機能追加テンプレート
+        対象モジュールとスコープを明確にしてください。
+
+  - type: dropdown
+    id: module
+    attributes:
+      label: 対象モジュール
+      options:
+        - cli.py (CLIエントリポイント)
+        - scanner.py (BLEスキャン)
+        - plug.py (BLE通信コア)
+        - protocol.py (プロトコル定数)
+        - テスト
+        - 複数モジュール
+    validations:
+      required: true
+
+  - type: dropdown
+    id: ble-operation
+    attributes:
+      label: 関連するBLE操作
+      description: 該当するものを選択（任意）
+      options:
+        - スキャン (デバイス検出)
+        - 電源ON/OFF/トグル
+        - 状態取得
+        - 該当なし
+
+  - type: textarea
+    id: description
+    attributes:
+      label: 概要
+      description: 何を実装するか
+      placeholder: |
+        例: 電力消費量の取得コマンドを追加する
+    validations:
+      required: true
+
+  - type: textarea
+    id: design
+    attributes:
+      label: 設計メモ
+      description: 影響範囲、BLEコマンド、モジュール変更など
+      placeholder: |
+        - protocol.py に新コマンド定数を追加
+        - plug.py に新メソッドを追加
+        - cli.py に新サブコマンドを追加
+
+  - type: textarea
+    id: done-criteria
+    attributes:
+      label: 完了条件
+      description: この Issue が Close できる条件
+      placeholder: |
+        - [ ] ユニットテスト追加・全パス
+        - [ ] pytest --cov でカバレッジ確認
+        - [ ] ruff check / mypy でエラーなし

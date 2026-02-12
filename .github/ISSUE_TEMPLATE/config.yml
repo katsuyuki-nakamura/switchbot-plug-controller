@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 開発ガイドライン
+    url: https://github.com/katsuyuki/switchbot-plug-controller/blob/main/.github/copilot-instructions.md
+    about: AI エージェント向け開発ガイドライン

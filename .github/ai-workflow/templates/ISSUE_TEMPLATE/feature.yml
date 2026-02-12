@@ -1,0 +1,30 @@
+name: Investigation / Design
+description: Technical investigation, design exploration, or PoC
+labels: ["investigation"]
+body:
+  - type: textarea
+    id: background
+    attributes:
+      label: Background / Goal
+    validations:
+      required: true
+
+  - type: textarea
+    id: scope
+    attributes:
+      label: Investigation Scope
+      placeholder: |
+        - Area 1
+        - Area 2
+
+  - type: textarea
+    id: findings
+    attributes:
+      label: Findings
+      description: Fill in after investigation. Can also add via comments.
+
+  - type: textarea
+    id: next-steps
+    attributes:
+      label: Next Actions
+      description: Concrete tasks based on findings (create as separate issues)

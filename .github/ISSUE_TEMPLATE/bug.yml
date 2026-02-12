@@ -1,0 +1,61 @@
+name: バグ報告
+description: 不具合の報告・修正依頼
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: module
+    attributes:
+      label: 対象モジュール
+      options:
+        - cli.py (CLIエントリポイント)
+        - scanner.py (BLEスキャン)
+        - plug.py (BLE通信コア)
+        - protocol.py (プロトコル定数)
+        - テスト
+        - 不明
+    validations:
+      required: true
+
+  - type: textarea
+    id: current
+    attributes:
+      label: 現在の挙動
+      placeholder: |
+        例: scan コマンドが Plug Mini を検出しない
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期待する挙動
+      placeholder: |
+        例: 近くにある Plug Mini がリストに表示される
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 再現手順
+      placeholder: |
+        1. `switchbot-plug scan` を実行
+        2. Plug Mini が検出されない
+        3. `bluetoothctl scan on` では検出される
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: ログ・エラーメッセージ
+      description: "エラー出力やスタックトレースを貼り付けてください"
+      render: shell
+
+  - type: dropdown
+    id: environment
+    attributes:
+      label: 環境
+      options:
+        - Ubuntu 22.04
+        - Ubuntu 24.04
+        - その他 Linux
+        - pytest テスト

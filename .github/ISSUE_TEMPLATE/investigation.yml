@@ -1,0 +1,33 @@
+name: 調査・設計検討
+description: 技術調査、設計検討、PoC（INVESTIGATION_CONTEXT.md の代替）
+labels: ["investigation"]
+body:
+  - type: textarea
+    id: background
+    attributes:
+      label: 背景・目的
+      placeholder: |
+        例: SwitchBot Plug Mini の BLE プロトコルを調査する
+    validations:
+      required: true
+
+  - type: textarea
+    id: scope
+    attributes:
+      label: 調査スコープ
+      placeholder: |
+        - BLE GATT Characteristic の仕様確認
+        - コマンドパケットのフォーマット検証
+        - bleak ライブラリでの通信動作確認
+
+  - type: textarea
+    id: findings
+    attributes:
+      label: 調査結果・知見
+      description: 調査完了後に記入。コメントで随時追記も可
+
+  - type: textarea
+    id: next-steps
+    attributes:
+      label: 次のアクション
+      description: 調査結果を踏まえた具体的な作業（別 Issue として起票）
