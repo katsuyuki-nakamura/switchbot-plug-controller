@@ -94,7 +94,7 @@ echo -e "    現在: $CURRENT_BRANCH"
 echo -e "    提案: $BRANCH_NAME"
 echo ""
 
-local answer=""
+answer=""
 auto_default_read answer "" "  新しいブランチを作成しますか？ ${BOLD}[Y/n]: ${NC}"
 if [[ ! "$answer" =~ ^[Nn] ]]; then
     (cd "$PROJECT_ROOT" && git checkout -b "$BRANCH_NAME" 2>/dev/null) || {
