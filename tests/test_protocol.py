@@ -9,8 +9,10 @@ import pytest
 from switchbot_plug.protocol import (
     COMPANY_ID,
     DEVICE_TYPE,
+    DEVICE_TYPE_JP,
     HEADER,
     MAGIC_NUMBER,
+    PLUG_MINI_DEVICE_TYPES,
     RX_UUID,
     SERVICE_UUID,
     SERVICE_UUID_SHORT,
@@ -44,6 +46,13 @@ class TestConstants:
 
     def test_device_type(self) -> None:
         assert DEVICE_TYPE == 0x67  # ord('g')
+
+    def test_device_type_jp(self) -> None:
+        assert DEVICE_TYPE_JP == 0x6A  # ord('j')
+
+    def test_plug_mini_device_types(self) -> None:
+        assert DEVICE_TYPE in PLUG_MINI_DEVICE_TYPES
+        assert DEVICE_TYPE_JP in PLUG_MINI_DEVICE_TYPES
 
     def test_magic_number(self) -> None:
         assert MAGIC_NUMBER == 0x57
@@ -177,43 +186,45 @@ class TestIsPlugMini:
         adv.service_data = service_data or {}
         return adv
 
-    def test_plug_mini_by_manufacturer_data(self) -> None:
-        """Detect Plug Mini via Manufacturer Data with Company ID + device type."""
+    def test_plug_mini_by_service_data_us(self) -> None:
+        """Detect Plug Mini (US/EU) via Service Data."""
         adv = self._make_adv(
-            manufacturer_data={COMPANY_ID: bytes([DEVICE_TYPE, 0x00, 0x01, 0x02])}
+            service_data={SERVICE_UUID: bytes([DEVICE_TYPE, 0x00, 0x64])}
         )
         assert is_plug_mini(adv) is True
 
-    def test_plug_mini_by_service_data(self) -> None:
-        """Detect Plug Mini via Service Data with Service UUID + device type."""
+    def test_plug_mini_by_service_data_jp(self) -> None:
+        """Detect Plug Mini (JP) via Service Data — type 'j' (0x6a)."""
         adv = self._make_adv(
-            service_data={SERVICE_UUID: bytes([DEVICE_TYPE, 0x00, 0x01])}
+            service_data={SERVICE_UUID: bytes([DEVICE_TYPE_JP, 0x00, 0x64])}
         )
         assert is_plug_mini(adv) is True
 
-    def test_plug_mini_by_both(self) -> None:
-        """Detect when both manufacturer and service data are present."""
+    def test_plug_mini_with_both_service_and_mfr(self) -> None:
+        """Detect when both service and manufacturer data are present."""
+        # Real device pattern: mfr byte 0 is MAC prefix, not device type
         adv = self._make_adv(
-            manufacturer_data={COMPANY_ID: bytes([DEVICE_TYPE, 0x00])},
-            service_data={SERVICE_UUID: bytes([DEVICE_TYPE, 0x00])},
+            manufacturer_data={
+                COMPANY_ID: bytes(
+                    [0x3C, 0x84, 0x27, 0xB2, 0x7B, 0xBE,
+                     0xA9, 0x80, 0x10, 0x40, 0x04, 0x0A]
+                )
+            },
+            service_data={SERVICE_UUID: bytes([DEVICE_TYPE_JP, 0x00, 0x64])},
         )
         assert is_plug_mini(adv) is True
 
-    def test_not_plug_mini_wrong_company_id(self) -> None:
+    def test_not_plug_mini_mfr_only_no_service_data(self) -> None:
+        """Manufacturer data alone is NOT sufficient for detection."""
         adv = self._make_adv(
-            manufacturer_data={0x1234: bytes([DEVICE_TYPE, 0x00])}
+            manufacturer_data={COMPANY_ID: bytes([0x3C, 0x84, 0x27])}
         )
         assert is_plug_mini(adv) is False
 
-    def test_not_plug_mini_wrong_device_type(self) -> None:
+    def test_not_plug_mini_wrong_service_device_type(self) -> None:
+        """Non-Plug Mini SwitchBot device (e.g. Bot = 0x4a)."""
         adv = self._make_adv(
-            manufacturer_data={COMPANY_ID: bytes([0x01, 0x00])}
-        )
-        assert is_plug_mini(adv) is False
-
-    def test_not_plug_mini_empty_manufacturer_data(self) -> None:
-        adv = self._make_adv(
-            manufacturer_data={COMPANY_ID: b""}
+            service_data={SERVICE_UUID: bytes([0x4A, 0x00, 0x64])}
         )
         assert is_plug_mini(adv) is False
 
@@ -223,13 +234,15 @@ class TestIsPlugMini:
 
     def test_not_plug_mini_wrong_service_uuid(self) -> None:
         adv = self._make_adv(
-            service_data={"00001800-0000-1000-8000-00805f9b34fb": bytes([DEVICE_TYPE])}
+            service_data={
+                "00001800-0000-1000-8000-00805f9b34fb": bytes([DEVICE_TYPE])
+            }
         )
         assert is_plug_mini(adv) is False
 
-    def test_not_plug_mini_wrong_service_device_type(self) -> None:
+    def test_not_plug_mini_empty_service_data(self) -> None:
         adv = self._make_adv(
-            service_data={SERVICE_UUID: bytes([0x01])}
+            service_data={SERVICE_UUID: b""}
         )
         assert is_plug_mini(adv) is False
 

@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from switchbot_plug.protocol import COMPANY_ID, DEVICE_TYPE, SERVICE_UUID
+from switchbot_plug.protocol import COMPANY_ID, DEVICE_TYPE_JP, SERVICE_UUID
 from switchbot_plug.scanner import (
     PlugMiniDevice,
     _parse_power_state_from_adv,
@@ -38,11 +38,30 @@ def _make_adv(
 def _plug_mini_mfr_data(power_on: bool = True) -> bytes:
     """Build manufacturer data bytes for a Plug Mini.
 
-    Byte layout: [device_type, mac(6), seq, <unused>, power_state, ...]
+    Real device layout (after Company ID which bleak strips):
+      Byte 0-5: MAC address (big-endian)
+      Byte 6:   Sequence number
+      Byte 7:   Power state bit (bit 7: 0x80=ON, 0x00=OFF)
+      Byte 8-9: Additional data
     """
     power_byte = 0x80 if power_on else 0x00
     return bytes(
-        [DEVICE_TYPE, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x01, 0x00, power_byte]
+        [0x3C, 0x84, 0x27, 0xB2, 0x7B, 0xBE,
+         0xA9, power_byte, 0x10, 0x40, 0x04, 0x0A]
+    )
+
+
+def _plug_mini_adv_data(
+    power_on: bool = True,
+    rssi: int = -50,
+) -> MagicMock:
+    """Build a full mock advertisement for a Plug Mini (JP)."""
+    return _make_adv(
+        rssi=rssi,
+        manufacturer_data={COMPANY_ID: _plug_mini_mfr_data(power_on)},
+        service_data={
+            SERVICE_UUID: bytes([DEVICE_TYPE_JP, 0x00, 0x64])
+        },
     )
 
 
@@ -76,11 +95,15 @@ class TestParsePowerState:
     """Test power state parsing from advertisement data."""
 
     def test_power_on(self) -> None:
-        adv = _make_adv(manufacturer_data={COMPANY_ID: _plug_mini_mfr_data(True)})
+        adv = _make_adv(
+            manufacturer_data={COMPANY_ID: _plug_mini_mfr_data(True)}
+        )
         assert _parse_power_state_from_adv(adv) is True
 
     def test_power_off(self) -> None:
-        adv = _make_adv(manufacturer_data={COMPANY_ID: _plug_mini_mfr_data(False)})
+        adv = _make_adv(
+            manufacturer_data={COMPANY_ID: _plug_mini_mfr_data(False)}
+        )
         assert _parse_power_state_from_adv(adv) is False
 
     def test_no_manufacturer_data(self) -> None:
@@ -88,23 +111,15 @@ class TestParsePowerState:
         assert _parse_power_state_from_adv(adv) is None
 
     def test_wrong_company_id(self) -> None:
-        adv = _make_adv(manufacturer_data={0x1234: _plug_mini_mfr_data(True)})
+        adv = _make_adv(
+            manufacturer_data={0x1234: _plug_mini_mfr_data(True)}
+        )
         assert _parse_power_state_from_adv(adv) is None
 
     def test_short_manufacturer_data(self) -> None:
-        adv = _make_adv(manufacturer_data={COMPANY_ID: bytes([DEVICE_TYPE])})
-        assert _parse_power_state_from_adv(adv) is None
-
-    def test_wrong_device_type(self) -> None:
-        data = bytearray(_plug_mini_mfr_data(True))
-        data[0] = 0x01  # wrong device type
-        adv = _make_adv(manufacturer_data={COMPANY_ID: bytes(data)})
-        assert _parse_power_state_from_adv(adv) is None
-
-    def test_unknown_power_byte(self) -> None:
-        data = bytearray(_plug_mini_mfr_data(True))
-        data[9] = 0x40  # unknown value
-        adv = _make_adv(manufacturer_data={COMPANY_ID: bytes(data)})
+        adv = _make_adv(
+            manufacturer_data={COMPANY_ID: bytes([0x3C, 0x84])}
+        )
         assert _parse_power_state_from_adv(adv) is None
 
     def test_none_manufacturer_data(self) -> None:
@@ -130,10 +145,7 @@ class TestScanPlugMini:
     async def test_discover_plug_mini(self, mock_scanner: AsyncMock) -> None:
         """Should detect a Plug Mini device."""
         device = _make_device("AA:BB:CC:DD:EE:FF", "SwitchBot Plug")
-        adv = _make_adv(
-            rssi=-45,
-            manufacturer_data={COMPANY_ID: _plug_mini_mfr_data(True)},
-        )
+        adv = _plug_mini_adv_data(power_on=True, rssi=-45)
         mock_scanner.return_value = {"AA:BB:CC:DD:EE:FF": (device, adv)}
 
         result = await scan_plug_mini(timeout=3.0)
@@ -145,18 +157,14 @@ class TestScanPlugMini:
         assert result[0].is_on is True
         mock_scanner.assert_called_once_with(timeout=3.0, return_adv=True)
 
-    async def test_discover_multiple_devices(self, mock_scanner: AsyncMock) -> None:
+    async def test_discover_multiple_devices(
+        self, mock_scanner: AsyncMock
+    ) -> None:
         """Should detect multiple Plug Mini devices sorted by RSSI."""
         dev1 = _make_device("11:11:11:11:11:11", "Plug1")
-        adv1 = _make_adv(
-            rssi=-70,
-            manufacturer_data={COMPANY_ID: _plug_mini_mfr_data(True)},
-        )
+        adv1 = _plug_mini_adv_data(power_on=True, rssi=-70)
         dev2 = _make_device("22:22:22:22:22:22", "Plug2")
-        adv2 = _make_adv(
-            rssi=-30,
-            manufacturer_data={COMPANY_ID: _plug_mini_mfr_data(False)},
-        )
+        adv2 = _plug_mini_adv_data(power_on=False, rssi=-30)
         mock_scanner.return_value = {
             "11:11:11:11:11:11": (dev1, adv1),
             "22:22:22:22:22:22": (dev2, adv2),
@@ -171,15 +179,13 @@ class TestScanPlugMini:
         assert result[1].address == "11:11:11:11:11:11"
         assert result[1].rssi == -70
 
-    async def test_filter_non_plug_mini(self, mock_scanner: AsyncMock) -> None:
+    async def test_filter_non_plug_mini(
+        self, mock_scanner: AsyncMock
+    ) -> None:
         """Should exclude non-Plug Mini devices."""
-        # Plug Mini
         plug_dev = _make_device("AA:BB:CC:DD:EE:FF", "Plug")
-        plug_adv = _make_adv(
-            rssi=-50,
-            manufacturer_data={COMPANY_ID: _plug_mini_mfr_data(True)},
-        )
-        # Other BLE device
+        plug_adv = _plug_mini_adv_data(power_on=True, rssi=-50)
+        # Other BLE device (no SwitchBot service data)
         other_dev = _make_device("11:22:33:44:55:66", "Other")
         other_adv = _make_adv(
             rssi=-60,
@@ -221,12 +227,16 @@ class TestScanPlugMini:
 
         mock_scanner.assert_called_once_with(timeout=10.0, return_adv=True)
 
-    async def test_plug_mini_with_service_data(self, mock_scanner: AsyncMock) -> None:
-        """Should detect Plug Mini via Service Data."""
+    async def test_plug_mini_with_service_data_only(
+        self, mock_scanner: AsyncMock
+    ) -> None:
+        """Should detect Plug Mini via Service Data only."""
         device = _make_device("AA:BB:CC:DD:EE:FF", "Plug")
         adv = _make_adv(
             rssi=-55,
-            service_data={SERVICE_UUID: bytes([DEVICE_TYPE, 0x00])},
+            service_data={
+                SERVICE_UUID: bytes([DEVICE_TYPE_JP, 0x00, 0x64])
+            },
         )
         mock_scanner.return_value = {"AA:BB:CC:DD:EE:FF": (device, adv)}
 

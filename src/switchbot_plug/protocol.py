@@ -31,7 +31,13 @@ SERVICE_UUID_SHORT = 0xFD3D
 """Short form of SwitchBot Service UUID."""
 
 DEVICE_TYPE = ord("g")  # 0x67
-"""Device type identifier for Plug Mini."""
+"""Device type identifier for Plug Mini (US/EU)."""
+
+DEVICE_TYPE_JP = ord("j")  # 0x6a
+"""Device type identifier for Plug Mini (JP)."""
+
+PLUG_MINI_DEVICE_TYPES = frozenset({DEVICE_TYPE, DEVICE_TYPE_JP})
+"""All known Plug Mini device type identifiers."""
 
 # ─── Protocol Constants ────────────────────────────────────────────
 
@@ -160,20 +166,17 @@ def is_plug_mini(advertisement_data: Any) -> bool:
     Returns:
         True if the advertisement is from a Plug Mini, False otherwise.
     """
-    # Check Manufacturer Data for Company ID and device type
-    manufacturer_data = getattr(advertisement_data, "manufacturer_data", None)
-    if manufacturer_data and COMPANY_ID in manufacturer_data:
-        mfr_bytes = manufacturer_data[COMPANY_ID]
-        # Device type is at byte offset 0 in the manufacturer-specific data
-        # (after the 2-byte Company ID which bleak already strips)
-        if len(mfr_bytes) > 0 and mfr_bytes[0] == DEVICE_TYPE:
-            return True
-
     # Check Service Data for SwitchBot Service UUID
+    # Service Data byte 0 contains the device type identifier
     service_data = getattr(advertisement_data, "service_data", None)
     if service_data and SERVICE_UUID in service_data:
         svc_bytes = service_data[SERVICE_UUID]
-        if len(svc_bytes) > 0 and svc_bytes[0] == DEVICE_TYPE:
+        if len(svc_bytes) > 0 and svc_bytes[0] in PLUG_MINI_DEVICE_TYPES:
             return True
+
+    # Fallback: check Manufacturer Data for Company ID
+    # Manufacturer Data byte 0 is the MAC prefix, NOT the device type.
+    # Manufacturer data alone is insufficient to identify Plug Mini
+    # without Service Data.
 
     return False

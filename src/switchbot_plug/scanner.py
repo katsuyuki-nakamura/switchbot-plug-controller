@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from bleak import BleakScanner
 from bleak.backends.scanner import AdvertisementData
 
-from switchbot_plug.protocol import COMPANY_ID, DEVICE_TYPE, is_plug_mini
+from switchbot_plug.protocol import COMPANY_ID, is_plug_mini
 
 
 @dataclass
@@ -34,10 +34,11 @@ class PlugMiniDevice:
 def _parse_power_state_from_adv(adv_data: AdvertisementData) -> bool | None:
     """Extract power state from Plug Mini advertisement data.
 
-    The power state is at byte offset 9 in the Manufacturer Data
-    (after the 2-byte Company ID which bleak strips):
-    - ``0x80`` → ON
-    - ``0x00`` → OFF
+    The power state is in the Manufacturer Data (Company ID 0x0969).
+    Layout (after Company ID, which bleak strips):
+      Byte 0-5: MAC address (big-endian)
+      Byte 6:   Sequence number
+      Byte 7:   Power state bit (bit 7: 0x80=ON, 0x00=OFF)
 
     Args:
         adv_data: BLE advertisement data.
@@ -50,19 +51,13 @@ def _parse_power_state_from_adv(adv_data: AdvertisementData) -> bool | None:
         return None
 
     mfr_bytes = manufacturer_data[COMPANY_ID]
-    # Device type at byte 0, power state at byte 9
-    # (byte indices relative to after Company ID)
-    if len(mfr_bytes) < 10:
-        return None
-    if mfr_bytes[0] != DEVICE_TYPE:
+    if len(mfr_bytes) < 8:
         return None
 
-    power_byte = mfr_bytes[9]
-    if power_byte == 0x80:
+    power_byte = mfr_bytes[7]
+    if power_byte & 0x80:
         return True
-    if power_byte == 0x00:
-        return False
-    return None
+    return False
 
 
 async def scan_plug_mini(timeout: float = 5.0) -> list[PlugMiniDevice]:
