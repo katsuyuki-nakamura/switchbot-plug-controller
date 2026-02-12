@@ -195,6 +195,13 @@ pause_for_review() {
         return 0
     fi
 
+    # NO_PROMPT: すべてのフェーズでデフォルト（次へ）を自動選択
+    if [[ "${NO_PROMPT:-false}" == "true" ]]; then
+        echo ""
+        log_info "${PHASE_LABELS[$CURRENT_PHASE_INDEX]} 完了 → 次のフェーズへ自動遷移 (no-prompt mode)"
+        return 0
+    fi
+
     local session_dir
     session_dir="$(get_session_dir)"
     local phase_num
@@ -326,6 +333,10 @@ cmd_start() {
         if [[ "$arg" == "--auto" ]]; then
             AUTO_MODE=true
             export AUTO_MODE
+        elif [[ "$arg" == "--no-prompt" ]]; then
+            NO_PROMPT=true
+            AUTO_MODE=true
+            export NO_PROMPT AUTO_MODE
         else
             if [[ -z "$description" ]]; then
                 description="$arg"
@@ -361,7 +372,8 @@ cmd_start() {
         echo -e "  セッション: ${SESSION_ID}"
         echo -e "  タスク:     ${DESCRIPTION}"
         echo ""
-        read -r -p "$(echo -e "  上書きしますか？ ${BOLD}[y/N]: ${NC}")" answer </dev/tty
+        local answer=""
+        auto_default_read answer "" "  上書きしますか？ ${BOLD}[y/N]: ${NC}"
         if [[ ! "$answer" =~ ^[Yy] ]]; then
             log_info "既存セッションを継続します。'next' で次のフェーズへ。"
             exit 0
@@ -692,7 +704,8 @@ ${auto_body}") || {
             log_ok "自動コミット完了"
         else
             echo -e "  ${YELLOW}未コミットの変更が ${changes} ファイルあります${NC}"
-            read -r -p "$(echo -e "  コミットしますか？ ${BOLD}[y/N]: ${NC}")" answer </dev/tty
+            local answer=""
+            auto_default_read answer "" "  コミットしますか？ ${BOLD}[y/N]: ${NC}"
             if [[ "$answer" =~ ^[Yy] ]]; then
                 do_commit_interactive
             fi
@@ -723,7 +736,8 @@ cmd_abort() {
     log_warn "ワークフローを中断します"
     echo -e "  セッション: $SESSION_ID"
     echo ""
-    read -r -p "$(echo -e "  本当に中断しますか？ ${BOLD}[y/N]: ${NC}")" answer </dev/tty
+    local answer=""
+    auto_default_read answer "" "  本当に中断しますか？ ${BOLD}[y/N]: ${NC}"
     if [[ "$answer" =~ ^[Yy] ]]; then
         local phase="${PHASES[$CURRENT_PHASE_INDEX]}"
         set_phase_status "$phase" "aborted"
@@ -796,6 +810,7 @@ cmd_help() {
     echo "コマンド:"
     echo -e "  ${GREEN}start${NC}  <description>       新しいワークフローを開始"
     echo -e "  ${GREEN}start${NC}  --auto <description> 全自動モード（push/PR 前に確認）"
+    echo -e "  ${GREEN}start${NC}  --no-prompt <desc>   非対話モード（全プロンプトをデフォルト応答）"
     echo -e "  ${GREEN}next${NC}                        次のフェーズに進む"
     echo -e "  ${GREEN}retry${NC}                       現在のフェーズをリトライ"
     echo -e "  ${GREEN}skip${NC}                        現在のフェーズをスキップ"
@@ -821,6 +836,10 @@ cmd_help() {
     echo ""
     echo "全自動モード (--auto):"
     echo "  フェーズ間の停止をスキップし、push/PR 前のみ確認"
+    echo ""
+    echo "非対話モード (--no-prompt):"
+    echo "  --auto に加え、すべてのプロンプトをデフォルト値で自動応答"
+    echo "  人間の介入なしで完全自動実行する場合に使用"
     echo ""
 }
 

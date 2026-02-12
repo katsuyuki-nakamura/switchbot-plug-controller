@@ -21,11 +21,17 @@ source "$FRAMEWORK_DIR/lib/config.sh"
 # ─── 引数チェック ──────────────────────────────────────────────────
 
 AUTO_FLAG=""
+NO_PROMPT_FLAG=""
 ISSUE_NUMBER=""
 
 for arg in "$@"; do
     if [[ "$arg" == "--auto" ]]; then
         AUTO_FLAG="--auto"
+    elif [[ "$arg" == "--no-prompt" ]]; then
+        NO_PROMPT_FLAG="--no-prompt"
+        AUTO_FLAG="--auto"
+        NO_PROMPT=true
+        export NO_PROMPT
     elif [[ -z "$ISSUE_NUMBER" ]]; then
         ISSUE_NUMBER="$arg"
     fi
@@ -33,9 +39,10 @@ done
 
 if [[ -z "$ISSUE_NUMBER" ]]; then
     echo -e "${RED}❌${NC} Issue 番号を指定してください"
-    echo "  使い方: $0 [--auto] <issue_number>"
+    echo "  使い方: $0 [--auto|--no-prompt] <issue_number>"
     echo "  例:     $0 42"
     echo "  全自動: $0 --auto 42"
+    echo "  非対話: $0 --no-prompt 42"
     exit 1
 fi
 
@@ -87,7 +94,8 @@ echo -e "    現在: $CURRENT_BRANCH"
 echo -e "    提案: $BRANCH_NAME"
 echo ""
 
-read -r -p "$(echo -e "  新しいブランチを作成しますか？ ${BOLD}[Y/n]: ${NC}")" answer </dev/tty
+local answer=""
+auto_default_read answer "" "  新しいブランチを作成しますか？ ${BOLD}[Y/n]: ${NC}"
 if [[ ! "$answer" =~ ^[Nn] ]]; then
     (cd "$PROJECT_ROOT" && git checkout -b "$BRANCH_NAME" 2>/dev/null) || {
         echo -e "${YELLOW}⚠️${NC}  ブランチが既に存在します。切り替えます..."
@@ -136,9 +144,11 @@ fi
 
 echo ""
 echo -e "${GREEN}✅${NC} ワークフローを開始します..."
-if [[ -n "$AUTO_FLAG" ]]; then
+if [[ -n "$NO_PROMPT_FLAG" ]]; then
+    echo -e "  ${BOLD}${CYAN}🤖 非対話モード（全プロンプトをデフォルト応答）${NC}"
+elif [[ -n "$AUTO_FLAG" ]]; then
     echo -e "  ${BOLD}${CYAN}🚀 全自動モード（push/PR 前に確認あり）${NC}"
 fi
 echo ""
 
-exec "$SCRIPT_DIR/agent-flow.sh" start $AUTO_FLAG "$TASK_DESCRIPTION"
+exec "$SCRIPT_DIR/agent-flow.sh" start $NO_PROMPT_FLAG $AUTO_FLAG "$TASK_DESCRIPTION"

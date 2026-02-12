@@ -16,8 +16,15 @@ do_commit_interactive() {
 
     read -r -p "$(echo -e "${BOLD}コミットメッセージ: ${NC}")" commit_msg </dev/tty
     if [[ -z "$commit_msg" ]]; then
-        log_warn "コミットをスキップしました"
-        return
+        # NO_PROMPT モードでは自動コミットメッセージを生成
+        if [[ "${NO_PROMPT:-false}" == "true" ]]; then
+            local issue_ref=""
+            [[ -n "${ISSUE_NUMBER:-}" ]] && issue_ref="#${ISSUE_NUMBER} "
+            commit_msg="${issue_ref}ワークフロー成果物"
+        else
+            log_warn "コミットをスキップしました"
+            return
+        fi
     fi
 
     (cd "$PROJECT_ROOT" && git add -A && git commit -m "$commit_msg") || {
@@ -441,7 +448,8 @@ create_pull_request() {
     echo -e "    ${YELLOW}p${NC}) push のみ（PR は作らない）"
     echo -e "    ${RED}n${NC}) push も PR もしない（後で手動で行う）"
     echo ""
-    read -r -p "$(echo -e "  ${BOLD}[y/p/N]: ${NC}")" answer </dev/tty
+    local answer=""
+    auto_default_read answer "" "  ${BOLD}[y/p/N]: ${NC}"
     case "$answer" in
         [Yy])
             ;;
@@ -623,10 +631,12 @@ cleanup_branch() {
         echo -e "  ${YELLOW}⚠️  未コミットの変更が ${changes} ファイルあります${NC}"
     fi
 
-    read -r -p "$(echo -e "  ブランチ ${BOLD}${workflow_branch}${NC} を削除して ${BOLD}${original_branch}${NC} に戻りますか？ ${BOLD}[y/N]: ${NC}")" answer </dev/tty
+    local answer=""
+    auto_default_read answer "" "  ブランチ ${BOLD}${workflow_branch}${NC} を削除して ${BOLD}${original_branch}${NC} に戻りますか？ ${BOLD}[y/N]: ${NC}"
     if [[ "$answer" =~ ^[Yy] ]]; then
         if [[ "$changes" -gt 0 ]]; then
-            read -r -p "$(echo -e "  未コミットの変更も破棄しますか？ ${BOLD}[y/N]: ${NC}")" discard </dev/tty
+            local discard=""
+            auto_default_read discard "" "  未コミットの変更も破棄しますか？ ${BOLD}[y/N]: ${NC}"
             if [[ ! "$discard" =~ ^[Yy] ]]; then
                 log_warn "変更が残っているためブランチ削除をスキップしました"
                 return

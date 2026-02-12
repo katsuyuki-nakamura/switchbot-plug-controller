@@ -11,7 +11,7 @@ Copilot CLI (`gh copilot`) とエージェント定義を組み合わせた、**
 - **汎用フレームワーク**: プロジェクト固有の設定を分離し、どのリポジトリにも導入可能
 - **設定ドリブン**: フェーズ定義・ビルドコマンド・ツール権限をconfファイルで管理
 - **柔軟なフェーズ構成**: フェーズの追加・削除・並び替えが設定変更のみで可能
-- **半自動 + 全自動モード**: フェーズ間で人間が介入するか、自動で進めるか選択可能
+- **3つの実行モード**: 半自動（デフォルト）/ 全自動（`--auto`）/ 非対話（`--no-prompt`）
 
 ## ディレクトリ構造
 
@@ -102,6 +102,9 @@ Copilot CLI (`gh copilot`) とエージェント定義を組み合わせた、**
 
 # 全自動モード（Planner後に一度停止し、タスク分解の妥当性を確認できます）
 .github/ai-workflow/bin/agent-flow.sh start --auto "バグ修正"
+
+# 非対話モード（全プロンプトをデフォルト応答。AIリードで完全自動実行）
+.github/ai-workflow/bin/agent-flow.sh start --no-prompt "機能実装"
 ```
 
 ### 2. Issue からのワークフロー
@@ -109,6 +112,7 @@ Copilot CLI (`gh copilot`) とエージェント定義を組み合わせた、**
 ```bash
 .github/ai-workflow/bin/agent-from-issue.sh 42
 .github/ai-workflow/bin/agent-from-issue.sh --auto 42
+.github/ai-workflow/bin/agent-from-issue.sh --no-prompt 42   # 非対話モード
 ```
 
 ### 3. 単一フェーズ実行
@@ -128,6 +132,25 @@ Copilot CLI (`gh copilot`) とエージェント定義を組み合わせた、**
 .github/ai-workflow/bin/agent-flow.sh skip
 .github/ai-workflow/bin/agent-flow.sh abort
 ```
+
+## 実行モード
+
+| モード | オプション | 説明 |
+|--------|-----------|------|
+| **半自動**（デフォルト） | なし | 各フェーズ完了後に停止。レビュー・フィードバック・リトライが可能 |
+| **全自動** | `--auto` | フェーズ間の停止をスキップ。push/PR 前のみ確認 |
+| **非対話** | `--no-prompt` | `--auto` に加え、全プロンプトをデフォルト値で自動応答。人間の介入なしで完全自動実行 |
+
+`--no-prompt` モードでの各プロンプトの自動応答:
+
+| プロンプト | デフォルト応答 | 結果 |
+|---|---|---|
+| ブランチ作成 `[Y/n]` | Y（Enter） | 自動作成 |
+| フェーズ間メニュー | Enter（次へ） | 次フェーズへ自動遷移 |
+| 既存セッション上書き `[y/N]` | N（Enter） | 既存セッション継続 |
+| 最終コミット | — | 自動コミット（`--auto` と同じ） |
+| push/PR `[y/p/N]` | N（Enter） | push/PR しない（後で手動） |
+| 中断・削除・破棄確認 | N（Enter） | 安全側（実行しない） |
 
 ## 他のリポジトリへの導入
 

@@ -56,8 +56,29 @@ banner() {
     if [[ "${AUTO_MODE:-false}" == "true" ]]; then
     echo -e "${BOLD}${CYAN}║${NC}  ${GREEN}🚀 モード: 全自動（push/PR 前に確認）${NC}              ${BOLD}${CYAN}║${NC}"
     fi
+    if [[ "${NO_PROMPT:-false}" == "true" ]]; then
+    echo -e "${BOLD}${CYAN}║${NC}  ${GREEN}🤖 モード: 非対話（プロンプト自動応答）${NC}            ${BOLD}${CYAN}║${NC}"
+    fi
     echo -e "${BOLD}${CYAN}╚══════════════════════════════════════════════════════════╝${NC}"
     echo ""
+}
+
+# ─── 非対話モード ──────────────────────────────────────────────────
+# NO_PROMPT=true の場合、read プロンプトを出さずにデフォルト値を自動選択する。
+# 使い方: auto_default_read <変数名> <デフォルト値> <プロンプト文字列>
+#   NO_PROMPT=true  → プロンプトを表示せず、デフォルト値をセット
+#   NO_PROMPT=false → 通常通り read で入力を受け付ける
+auto_default_read() {
+    local _var_name="$1"
+    local _default="$2"
+    local _prompt="$3"
+
+    if [[ "${NO_PROMPT:-false}" == "true" ]]; then
+        log_info "[非対話] 自動応答: '${_default}'"
+        printf -v "$_var_name" '%s' "$_default"
+    else
+        read -r -p "$(echo -e "$_prompt")" "$_var_name" </dev/tty
+    fi
 }
 
 separator() {
