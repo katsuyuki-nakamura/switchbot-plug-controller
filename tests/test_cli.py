@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -49,9 +50,9 @@ class TestGroup:
         assert result.exit_code != 0
 
     def test_subcommands_registered(self) -> None:
-        """All 5 subcommands should be registered."""
+        """All 6 subcommands should be registered."""
         commands = main.commands  # type: ignore[attr-defined]
-        for name in ["scan", "on", "off", "toggle", "status"]:
+        for name in ["scan", "on", "off", "toggle", "status", "device"]:
             assert name in commands, f"'{name}' not registered"
 
 
@@ -147,20 +148,21 @@ class TestOn:
             instance.turn_on = AsyncMock(return_value=True)
 
             result = runner.invoke(
-                main, ["on", "--addr", VALID_ADDR]
+                main, ["--addr", VALID_ADDR, "on"]
             )
 
         assert result.exit_code == 0
         assert "✓" in result.output
         assert "ON" in result.output
 
-    def test_on_missing_addr(self, runner: CliRunner) -> None:
+    def test_on_missing_addr_and_name(self, runner: CliRunner) -> None:
         result = runner.invoke(main, ["on"])
         assert result.exit_code != 0
+        assert "--addr または --name" in result.output
 
     def test_on_invalid_addr(self, runner: CliRunner) -> None:
         result = runner.invoke(
-            main, ["on", "--addr", "invalid"]
+            main, ["--addr", "invalid", "on"]
         )
         assert result.exit_code != 0
         assert "無効なMACアドレス" in result.output
@@ -175,7 +177,7 @@ class TestOn:
             )
 
             result = runner.invoke(
-                main, ["on", "--addr", VALID_ADDR]
+                main, ["--addr", VALID_ADDR, "on"]
             )
 
         assert result.exit_code == 1
@@ -191,7 +193,7 @@ class TestOn:
             )
 
             result = runner.invoke(
-                main, ["on", "--addr", VALID_ADDR]
+                main, ["--addr", VALID_ADDR, "on"]
             )
 
         assert result.exit_code == 1
@@ -212,7 +214,7 @@ class TestOff:
             instance.turn_off = AsyncMock(return_value=False)
 
             result = runner.invoke(
-                main, ["off", "--addr", VALID_ADDR]
+                main, ["--addr", VALID_ADDR, "off"]
             )
 
         assert result.exit_code == 0
@@ -229,7 +231,7 @@ class TestOff:
             )
 
             result = runner.invoke(
-                main, ["off", "--addr", VALID_ADDR]
+                main, ["--addr", VALID_ADDR, "off"]
             )
 
         assert result.exit_code == 1
@@ -250,7 +252,7 @@ class TestToggle:
             instance.toggle = AsyncMock()
 
             result = runner.invoke(
-                main, ["toggle", "--addr", VALID_ADDR]
+                main, ["--addr", VALID_ADDR, "toggle"]
             )
 
         assert result.exit_code == 0
@@ -272,7 +274,7 @@ class TestStatus:
             instance.get_status = AsyncMock(return_value=True)
 
             result = runner.invoke(
-                main, ["status", "--addr", VALID_ADDR]
+                main, ["--addr", VALID_ADDR, "status"]
             )
 
         assert result.exit_code == 0
@@ -286,7 +288,7 @@ class TestStatus:
             instance.get_status = AsyncMock(return_value=False)
 
             result = runner.invoke(
-                main, ["status", "--addr", VALID_ADDR]
+                main, ["--addr", VALID_ADDR, "status"]
             )
 
         assert result.exit_code == 0
@@ -317,7 +319,7 @@ class TestMacValidation:
             instance.turn_on = AsyncMock(return_value=True)
 
             result = runner.invoke(
-                main, ["on", "--addr", addr]
+                main, ["--addr", addr, "on"]
             )
 
         assert result.exit_code == 0
@@ -335,6 +337,148 @@ class TestMacValidation:
     def test_invalid_mac_addresses(
         self, runner: CliRunner, addr: str
     ) -> None:
-        result = runner.invoke(main, ["on", "--addr", addr])
+        result = runner.invoke(main, ["--addr", addr, "on"])
         assert result.exit_code != 0
         assert "無効なMACアドレス" in result.output
+
+
+# ─── Device Registration CLI ──────────────────────────────────────
+
+
+class TestDeviceCli:
+    """Test the device subcommand."""
+
+    def test_device_add_and_list(
+        self, runner: CliRunner, tmp_path: Path
+    ) -> None:
+        with patch(
+            "switchbot_plug.config._CONFIG_DIR", tmp_path
+        ), patch(
+            "switchbot_plug.config._DEVICES_FILE",
+            tmp_path / "devices.json",
+        ):
+            result = runner.invoke(
+                main,
+                ["device", "add", "リビング", "--addr", VALID_ADDR],
+            )
+            assert result.exit_code == 0
+            assert "✓" in result.output
+
+            result = runner.invoke(main, ["device", "list"])
+            assert result.exit_code == 0
+            assert "リビング" in result.output
+            assert VALID_ADDR in result.output
+
+    def test_device_remove(
+        self, runner: CliRunner, tmp_path: Path
+    ) -> None:
+        with patch(
+            "switchbot_plug.config._CONFIG_DIR", tmp_path
+        ), patch(
+            "switchbot_plug.config._DEVICES_FILE",
+            tmp_path / "devices.json",
+        ):
+            runner.invoke(
+                main,
+                ["device", "add", "リビング", "--addr", VALID_ADDR],
+            )
+            result = runner.invoke(
+                main, ["device", "remove", "リビング"]
+            )
+            assert result.exit_code == 0
+            assert "削除" in result.output
+
+    def test_device_remove_nonexistent(
+        self, runner: CliRunner, tmp_path: Path
+    ) -> None:
+        with patch(
+            "switchbot_plug.config._CONFIG_DIR", tmp_path
+        ), patch(
+            "switchbot_plug.config._DEVICES_FILE",
+            tmp_path / "devices.json",
+        ):
+            result = runner.invoke(
+                main, ["device", "remove", "存在しない"]
+            )
+            assert result.exit_code == 1
+
+    def test_device_list_empty(
+        self, runner: CliRunner, tmp_path: Path
+    ) -> None:
+        with patch(
+            "switchbot_plug.config._CONFIG_DIR", tmp_path
+        ), patch(
+            "switchbot_plug.config._DEVICES_FILE",
+            tmp_path / "devices.json",
+        ):
+            result = runner.invoke(main, ["device", "list"])
+            assert result.exit_code == 0
+            assert "ありません" in result.output
+
+
+# ─── --name option ────────────────────────────────────────────────
+
+
+class TestNameOption:
+    """Test using --name instead of --addr."""
+
+    def test_on_with_name(
+        self, runner: CliRunner, tmp_path: Path
+    ) -> None:
+        with patch(
+            "switchbot_plug.config._CONFIG_DIR", tmp_path
+        ), patch(
+            "switchbot_plug.config._DEVICES_FILE",
+            tmp_path / "devices.json",
+        ), patch(
+            "switchbot_plug.cli.PlugMini"
+        ) as MockPlug:
+            from switchbot_plug.config import add_device
+
+            add_device("リビング", VALID_ADDR)
+            instance = MockPlug.return_value
+            instance.turn_on = AsyncMock(return_value=True)
+
+            result = runner.invoke(
+                main, ["--name", "リビング", "on"]
+            )
+
+        assert result.exit_code == 0
+        assert "✓" in result.output
+        assert VALID_ADDR in result.output
+
+    def test_name_not_registered(
+        self, runner: CliRunner, tmp_path: Path
+    ) -> None:
+        with patch(
+            "switchbot_plug.config._CONFIG_DIR", tmp_path
+        ), patch(
+            "switchbot_plug.config._DEVICES_FILE",
+            tmp_path / "devices.json",
+        ):
+            result = runner.invoke(
+                main, ["--name", "未登録", "on"]
+            )
+
+        assert result.exit_code != 0
+        assert "登録されていません" in result.output
+
+    def test_addr_and_name_exclusive(
+        self, runner: CliRunner, tmp_path: Path
+    ) -> None:
+        with patch(
+            "switchbot_plug.config._CONFIG_DIR", tmp_path
+        ), patch(
+            "switchbot_plug.config._DEVICES_FILE",
+            tmp_path / "devices.json",
+        ):
+            from switchbot_plug.config import add_device
+
+            add_device("リビング", VALID_ADDR)
+            result = runner.invoke(
+                main,
+                ["--addr", VALID_ADDR, "--name", "リビング", "on"],
+            )
+
+        assert result.exit_code != 0
+        assert "同時に指定できません" in result.output

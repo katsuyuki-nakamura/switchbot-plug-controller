@@ -20,22 +20,40 @@ SwitchBot Plug Mini を BLE（Bluetooth Low Energy）経由で Ubuntu Linux コ�
 
 ## インストール
 
-### 1. リポジトリのクローン
+### 方法 A: pipx でグローバルインストール（推奨）
+
+仮想環境を意識せず、どこからでも `switchbot-plug` コマンドを使えます。
+
+```bash
+# pipx がなければ先にインストール
+pip install --user pipx
+pipx ensurepath   # PATH に追加（初回のみ・シェル再起動が必要）
+
+# switchbot-plug をインストール
+pipx install git+https://github.com/shm-emu-ivi-cloudconnection/switchbot-plug-controller.git
+```
+
+ローカルのソースから入れる場合（開発中の変更をそのまま反映）：
 
 ```bash
 git clone https://github.com/shm-emu-ivi-cloudconnection/switchbot-plug-controller.git
 cd switchbot-plug-controller
+pipx install -e .
 ```
 
-### 2. 仮想環境の作成・開発用インストール
+### 方法 B: venv + pip でインストール
 
 ```bash
+git clone https://github.com/shm-emu-ivi-cloudconnection/switchbot-plug-controller.git
+cd switchbot-plug-controller
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e .
 ```
 
-### 3. BLE 権限の設定
+> **注意**: この方法では `source .venv/bin/activate` で仮想環境を有効化した状態でのみコマンドが使えます。
+
+### BLE 権限の設定
 
 BLE スキャンには権限が必要です。以下のいずれかを実行してください：
 
